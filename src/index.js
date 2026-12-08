@@ -1,3 +1,4 @@
+import { verifyAccessJwt, isAccessAuthEnabled } from './middleware/accessAuth.js';
 import { initDatabase, weeklyCleanup, getMetricsHistory, clearHistory } from './database/schema.js';
 import { checkOfflineNodes, checkExpiringServers, checkResourceAlerts } from './services/notification.js';
 import { handleDiscordInteraction } from './services/discord.js';
@@ -12,7 +13,7 @@ import { handleServerAPI, handleServersAPI } from './handlers/dashboard.js';
 import { handleTheme } from './handlers/theme.js';
 import { isValidThemeOptions, loadSettings, loadSiteSettings, loadAppearanceOptions, normalizeFrontendWsTimeoutMinutes, normalizeLongHistoryPoints, saveThemeOptions, setDebug, debug } from './utils/settings.js';
 import { omitNullLossProbeFields } from './handlers/dashboard.js';
-import { checkAuth, hasAppPasswordAccess, simpleAuthResponse } from './middleware/auth.js';
+import { checkAuth, hasAppPasswordAccess, simpleAuthResponse, getAuthenticatedToken, generateToken, buildAuthCookie } from './middleware/auth.js';
 import { getServerDetail, getMetricsHistoryCache, setMetricsHistoryCache, getCacheDuration } from './utils/cache.js';
 import { AppError, createSuccessResponse, createUnauthorizedResponse, createBadRequestResponse, createNotFoundResponse, createErrorResponse } from './utils/errors.js';
 import { verifyTurnstileToken } from './utils/common.js';
@@ -214,6 +215,19 @@ export default {
       // 与前端入口地址统一为 #/admin 形式；旧式 #admin 由前端归一化兼容
       target.hash = `/admin${search}`;
       return Response.redirect(target.toString(), 302);
+    }
+
+    // Cloudflare Access 单点登录：Access 放行的 /admin 页面请求若还没有后台会话，
+    // 发一个与密码登录相同的 cfsm_auth Cookie 后重定向回原地址，后台前端即视为已登录。
+    if (method === 'GET' && path === '/admin' && isAccessAuthEnabled(env)) {
+      const accessSys = await loadSiteSettings(env.DB);
+      if (!await getAuthenticatedToken(request, env, accessSys) && await verifyAccessJwt(request, env)) {
+        const token = await generateToken(env, accessSys);
+        return new Response(null, {
+          status: 302,
+          headers: { Location: request.url, 'Set-Cookie': buildAuthCookie(request, token), 'Cache-Control': 'no-store' }
+        });
+      }
     }
 
     if (method === 'GET' && path.startsWith('/assets/')) {

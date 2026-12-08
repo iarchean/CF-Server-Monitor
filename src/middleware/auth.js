@@ -1,3 +1,4 @@
+import { verifyAccessJwt } from './accessAuth.js';
 const ALGORITHM = { name: 'HMAC', hash: 'SHA-256' };
 import { verifyPasswordHash } from '../utils/common.js';
 import { isValidJwtSecret } from '../utils/settings.js';
@@ -132,7 +133,9 @@ export async function getAuthenticatedToken(request, env, sys) {
 }
 
 export async function checkAuth(request, env, sys) {
-  return Boolean(await getAuthenticatedToken(request, env, sys));
+  if (await getAuthenticatedToken(request, env, sys)) return true;
+  // /admin* 在 Cloudflare Access 后面时，带合法 Access JWT 的请求视为已登录（见 accessAuth.js）
+  return Boolean(await verifyAccessJwt(request, env));
 }
 
 export async function checkWebSocketAuth(request, env, sys) {

@@ -30,3 +30,9 @@ class_name = "MetricsBroadcaster"
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["MetricsBroadcaster"]
+
+# /admin 走 Cloudflare Access（infra-personal stacks/cloudflare/account/access.tf 的 status_admin），
+# Worker 校验 Access JWT 代替后台密码（src/middleware/accessAuth.js）。AUD = terraform output status_admin_access_aud。
+[vars]
+ACCESS_TEAM_DOMAIN = "archean.cloudflareaccess.com"
+ACCESS_AUD = "e2a1e5ea1d6bf6881cfcccfbebc5ff4f954f9ffbc557ebe4c37c003fd3e82cec"
