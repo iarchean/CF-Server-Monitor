@@ -1,0 +1,32 @@
+# status.archeanz.com 的生产配置（本 fork 专用，不走 deploy.yml / GitHub Actions）。
+# 部署：scripts/deploy-archeanz.sh（读 infra-personal/.envrc 的 Cloudflare token）。
+# API_SECRET 是 wrangler secret（不放 [vars]）；同一个值以 SOPS 存在 k8s-apps/apps/cfsm-agent 给 Agent 用。
+name = "cfsm-status"
+main = "src/index.js"
+compatibility_date = "2024-12-01"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = false
+keep_vars = true
+
+routes = [{ pattern = "status.archeanz.com", custom_domain = true }]
+
+# cron 要与 src/index.js scheduled() 的分支一致（同上游 deploy.yml）
+[triggers]
+crons = ["*/1 * * * *", "0 * * * *"]
+
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "server-monitor-db"
+database_id = "94ae533a-da76-464c-892c-42b6eb6a47f1"
+
+[[durable_objects.bindings]]
+name = "METRICS_BROADCASTER"
+class_name = "MetricsBroadcaster"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["MetricsBroadcaster"]
